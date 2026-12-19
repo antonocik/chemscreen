@@ -1,5 +1,6 @@
 import type { Compound, FilterState, Meta } from "../lib/types";
 import { hasRange } from "../lib/filters";
+import { structureUrl } from "../lib/api";
 import { num } from "../lib/format";
 import { Button, Chip, CopyButton, Icon } from "./ui";
 
@@ -88,7 +89,7 @@ export function DetailDrawer({
 
         <div className="drawer-body">
           <div className="structure-card">
-            <img src={`/api/compounds/${compound.id}/depict.svg?width=360&height=230`} alt={`structure of ${compound.name}`} />
+            <img src={structureUrl(compound.id, 360, 230)} alt={`structure of ${compound.name}`} />
             <div className="structure-meta">
               <span className="mono">{compound.formula}</span>
               <span className="mono">{num(compound.descriptors.mw, 2)} Da</span>

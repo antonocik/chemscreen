@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { CompareResult, Compound, Run, VerifyResult } from "../lib/types";
-import { api, runBundleUrl, runCsvUrl } from "../lib/api";
+import { api, downloadRunBundle, downloadRunCsv } from "../lib/api";
 import { filterChips, type FieldDef } from "../lib/filters";
 import { dateLabel, num, pct, shortHash, timeAgo } from "../lib/format";
 import { Button, Chip, Dialog, Icon } from "./ui";
@@ -159,14 +159,10 @@ export function RunsView({
                   <Button size="sm" variant="primary" icon="play" onClick={() => onLoad(run)}>
                     Load
                   </Button>
-                  <Button size="sm" icon="download" onClick={() => {
-                    window.location.href = runBundleUrl(run.id);
-                  }}>
+                  <Button size="sm" icon="download" onClick={() => void downloadRunBundle(run.id, run.name)}>
                     Bundle
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => {
-                    window.location.href = runCsvUrl(run.id);
-                  }}>
+                  <Button size="sm" variant="ghost" onClick={() => void downloadRunCsv(run.id, run.name)}>
                     CSV
                   </Button>
                   <Button size="sm" variant="ghost" onClick={() => runVerify(run)} disabled={state?.loading}>

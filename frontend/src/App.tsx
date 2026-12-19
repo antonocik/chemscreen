@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Compound, FilterState, Meta, Run } from "./lib/types";
+import type { Compound, FilterState, Meta, Run, SearchCapabilities } from "./lib/types";
 import { ALL_FIELDS, applyFilter, cloneFilter, computeStats, EMPTY_FILTER, filterChips, isFilterEmpty, type Preset } from "./lib/filters";
-import { api, downloadBundle, saveBlob } from "./lib/api";
+import { api, capabilities, deployment, downloadBundle, saveBlob } from "./lib/api";
 import { dateLabel, pct, shortHash, toCsv } from "./lib/format";
 import { FilterRail } from "./components/FilterRail";
 import { KpiStrip, ResultsTable, ScatterPlot } from "./components/Results";
@@ -20,6 +20,7 @@ export default function App() {
   const [view, setView] = useState<View>("screen");
   const [filter, setFilter] = useState<FilterState>(cloneFilter(EMPTY_FILTER));
   const [activeRun, setActiveRun] = useState<Run | null>(null);
+  const [caps, setCaps] = useState<SearchCapabilities>({ free: true, fragments: [], references: [] });
   const [searchIds, setSearchIds] = useState<Set<string> | null>(null);
   const [searchStatus, setSearchStatus] = useState<{ loading: boolean; error: string | null; count: number | null }>({
     loading: false,
@@ -53,11 +54,17 @@ export default function App() {
     let cancelled = false;
     (async () => {
       try {
-        const [metaPayload, compoundPayload, runPayload] = await Promise.all([api.meta(), api.compounds(), api.runs()]);
+        const [metaPayload, compoundPayload, runPayload, capsPayload] = await Promise.all([
+          api.meta(),
+          api.compounds(),
+          api.runs(),
+          capabilities(),
+        ]);
         if (cancelled) return;
         setMeta(metaPayload);
         setRecords(compoundPayload.records);
         setRuns(runPayload.runs);
+        setCaps(capsPayload);
         setSaveName(`Screening ${new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" })}`);
       } catch (error) {
         if (!cancelled) setLoadError((error as Error).message);
@@ -276,6 +283,11 @@ export default function App() {
               v{meta.dataset.version} · {meta.dataset.count} compounds
             </span>
             <span className="mono dataset-hash">{shortHash(meta.dataset.sha256, 7)}</span>
+            {deployment === "static" ? (
+              <span className="dataset-hash" title="Runs are stored in this browser; exports are built client-side.">
+                local
+              </span>
+            ) : null}
           </span>
           <button
             type="button"
@@ -293,6 +305,7 @@ export default function App() {
           <FilterRail
             filter={filter}
             meta={meta}
+            capabilities={caps}
             records={records}
             matchedCount={matched.length}
             searchStatus={searchStatus}

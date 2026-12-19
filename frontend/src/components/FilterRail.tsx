@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { Compound, FilterState, Meta } from "../lib/types";
+import type { Compound, FilterState, Meta, SearchCapabilities } from "../lib/types";
 import { admetFields, hasRange, histogram, PHYS_FIELDS, PRESETS, setRange, type FieldDef, type Preset } from "../lib/filters";
 import { Button, Chip, DualRange, Icon, Section, Switch } from "./ui";
 
@@ -12,6 +12,7 @@ interface SearchStatus {
 interface Props {
   filter: FilterState;
   meta: Meta;
+  capabilities: SearchCapabilities;
   records: Compound[];
   matchedCount: number;
   searchStatus: SearchStatus;
@@ -62,7 +63,7 @@ function RangeRow({
   );
 }
 
-export function FilterRail({ filter, meta, records, matchedCount, searchStatus, onChange, onSearchNow, onPreset, onReset }: Props) {
+export function FilterRail({ filter, meta, capabilities, records, matchedCount, searchStatus, onChange, onSearchNow, onPreset, onReset }: Props) {
   const admet = useMemo(() => admetFields(meta.models), [meta.models]);
   const histograms = useMemo(() => {
     const result: Record<string, number[]> = {};
@@ -144,7 +145,7 @@ export function FilterRail({ filter, meta, records, matchedCount, searchStatus, 
                   search: {
                     ...filter.search,
                     mode: filter.search.mode === mode ? "none" : mode,
-                    query: filter.search.mode === mode ? "" : filter.search.query,
+                    query: "",
                   },
                 })
               }
@@ -157,15 +158,32 @@ export function FilterRail({ filter, meta, records, matchedCount, searchStatus, 
           <>
             <div className="search-field">
               <Icon name="flask" size={15} />
-              <input
-                className="input mono"
-                placeholder={filter.search.mode === "substructure" ? "SMILES or SMARTS query" : "SMILES query"}
-                value={filter.search.query}
-                onChange={(event) => onChange({ ...filter, search: { ...filter.search, query: event.target.value } })}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") onSearchNow();
-                }}
-              />
+              {capabilities.free ? (
+                <input
+                  className="input mono"
+                  placeholder={filter.search.mode === "substructure" ? "SMILES or SMARTS query" : "SMILES query"}
+                  value={filter.search.query}
+                  onChange={(event) => onChange({ ...filter, search: { ...filter.search, query: event.target.value } })}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") onSearchNow();
+                  }}
+                />
+              ) : (
+                <select
+                  className="input"
+                  value={filter.search.query}
+                  onChange={(event) => onChange({ ...filter, search: { ...filter.search, query: event.target.value } })}
+                >
+                  <option value="">
+                    {filter.search.mode === "substructure" ? "Choose a fragment…" : "Choose a reference drug…"}
+                  </option>
+                  {(filter.search.mode === "substructure" ? capabilities.fragments : capabilities.references).map((option) => (
+                    <option key={"query" in option ? option.query : option.smiles} value={"query" in option ? option.query : option.smiles}>
+                      {"query" in option ? `${option.label} (${option.count})` : option.name}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
             {filter.search.mode === "similarity" ? (
               <label className="threshold">

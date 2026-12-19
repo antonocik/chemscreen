@@ -132,6 +132,42 @@ unzip chemscreen-*.zip -d bundle && cd bundle && python screen.py
 | GET | `/api/runs/{id}/bundle` \| `/results.csv` \| `/manifest` | exports |
 | POST | `/api/exports/bundle` | export an unsaved filter |
 
+## Static deployment (GitHub Pages)
+
+The console also runs as a static site with no server: https://antonocik.github.io/chemscreen/
+
+`backend/scripts/build_static.py` precomputes everything the API would compute and writes it to
+`frontend/public/data/` (git-ignored, rebuilt in CI):
+
+| file | purpose |
+| --- | --- |
+| `meta.json`, `constants.json`, `columns.json` | dataset/model versions, hashes, CSV header |
+| `compounds.json` | the frozen library, byte-identical to the server snapshot |
+| `structures/*.svg` | one depiction per compound |
+| `fragments.json` | 31 fragment SMARTS with their precomputed match sets |
+| `references.json`, `fingerprints.json` | 64 reference drugs plus 2048-bit Morgan fingerprints |
+| `hash-fixtures.json` | filter/result hash fixtures that pin the browser hashing to Python |
+| `screen.py.txt` | the same replay script that ships inside bundles |
+
+With `VITE_STATIC=1` the frontend swaps `lib/api.ts` for `lib/static.ts`, which filters in the
+browser, keeps run history in `localStorage` and builds export bundles client-side with `fflate`.
+Filter and result hashes are byte-identical to the Python engine, so a bundle exported from the
+static site replays under `python screen.py` exactly like a server bundle.
+
+```bash
+python backend/scripts/build_static.py          # refresh frontend/public/data
+cd frontend && VITE_STATIC=1 VITE_BASE=/chemscreen/ npm run build
+```
+
+`.github/workflows/pages.yml` runs the test suite, regenerates the payload and deploys
+`frontend/dist` on every push to `main`.
+
+Static-mode differences, stated plainly in the UI:
+
+- Structure search is a dropdown of the 31 precomputed fragments (substructure) or the 64
+  reference drugs (similarity ≥ threshold); arbitrary SMILES input needs the Python service.
+- Run history is per-browser (`localStorage`), not shared or durable.
+
 ## Tests
 
 ```bash
@@ -154,9 +190,11 @@ bundle replay that also asserts tamper detection.
 
 ```
 backend/app/          admet, chem, dataset, engine, db, bundle, main, version
-backend/scripts/      build_dataset.py (deterministic generator)
+backend/scripts/      build_dataset.py (deterministic generator), build_static.py (static payload)
+.github/workflows/    pages.yml (test, build, deploy to GitHub Pages)
 backend/data/         compounds.json (committed snapshot)
 backend/tests/        pytest suite
 frontend/src/         React + TypeScript app (Vite)
 frontend/src/components/  FilterRail, Results, Detail, Runs, Method, ui primitives
+frontend/src/lib/     api (server/static switch), static (browser engine), hash, filters, format
 ```
