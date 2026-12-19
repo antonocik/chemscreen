@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.agent_tmp/
+backend/var/
+frontend/node_modules/
+frontend/dist/
+.DS_Store
+*.tsbuildinfo
