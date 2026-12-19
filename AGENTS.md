@@ -51,9 +51,26 @@ one process serves API and UI. The app is developed/served on port 12000 in this
 - `format.ts` must keep `toCsv` emitting CRLF and RFC-4180 quoting; exports are tested by row
   count.
 
+## Static mode (GitHub Pages)
+
+- `backend/scripts/build_static.py` writes `frontend/public/data/` (git-ignored). CI regenerates it
+  before `npm run build`; never commit the 18 MB payload.
+- `frontend/src/lib/static.ts` reimplements the engine in the browser. `frontend/src/lib/hash.ts`
+  must stay byte-compatible with `dataset.canonical_json`: floats always print with a decimal
+  (`450.0`), keys are sorted, separators are `(",", ":")`. `hash-fixtures.json` pins this — after
+  touching either serializer, re-run the fixtures before shipping.
+- Bundles built in the browser must carry the *raw* `compounds.json` text. Re-serializing it in JS
+  turns `1.0` into `1`, which breaks the dataset hash in `screen.py`.
+- Capability gaps are declared, not hidden: `capabilities()` returns `free: false` in static mode so
+  FilterRail renders fragment/reference dropdowns instead of a free-text SMARTS box.
+- `npm ci` must stay green; `frontend/package-lock.json` is committed.
+
 ## Verification habits
 
 - After frontend edits: `cd frontend && npm run build` (catches unused imports / TS errors).
 - After API edits: `python -m pytest backend/tests -q`.
+- Static smoke: `python backend/scripts/build_static.py`, build with
+  `VITE_STATIC=1 VITE_BASE=/chemscreen/`, serve `dist/` under `/chemscreen/`, confirm the library
+  loads, a fragment search returns the same count as Python, and a saved run verifies.
 - Manual smoke: `GET /api/health`, `POST /api/screen`, save a run, `POST /api/runs/{id}/verify`,
   download a bundle, extract it, run `python screen.py`.

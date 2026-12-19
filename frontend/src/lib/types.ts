@@ -76,6 +76,13 @@ export interface Meta {
   admetKeys: string[];
   series: { name: string; count: number }[];
   sources: Record<string, number>;
+  deployment?: "static" | "server";
+}
+
+export interface SearchCapabilities {
+  free: boolean;
+  fragments: { label: string; query: string; count: number }[];
+  references: { id: string; name: string; smiles: string }[];
 }
 
 export interface RangeSpec {
@@ -151,6 +158,7 @@ export interface VerifyResult {
   recomputedCount?: number;
   storedDatasetHash?: string;
   currentDatasetHash?: string;
+  filtersHash?: string;
 }
 
 export interface CompareResult {

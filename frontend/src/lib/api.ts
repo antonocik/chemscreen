@@ -8,11 +8,23 @@ import type {
   SearchSpec,
   VerifyResult,
 } from "./types";
+import { saveBlob, slug } from "./download";
+import {
+  capabilities as staticCapabilities,
+  downloadStaticBundle,
+  isStatic,
+  staticApi,
+  staticBundleBlob,
+  staticCsvBlob,
+} from "./static";
 
-const BASE = "";
+export { saveBlob, slug };
+
+const STATIC = isStatic();
+const BASE = import.meta.env.BASE_URL;
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${BASE}${path}`, {
+  const response = await fetch(path, {
     headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
     ...init,
   });
@@ -29,7 +41,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
-export const api = {
+const httpApi = {
   meta: () => request<Meta>("/api/meta"),
   compounds: () => request<{ records: Compound[] }>("/api/compounds"),
   screen: (filter: FilterState) =>
@@ -51,36 +63,50 @@ export const api = {
   manifest: (id: string) => request<Record<string, unknown>>(`/api/runs/${id}/manifest`),
 };
 
+export const api = STATIC ? staticApi : httpApi;
+
+export const deployment = STATIC ? ("static" as const) : ("server" as const);
+
+export const capabilities = STATIC
+  ? staticCapabilities
+  : async () => ({ free: true, fragments: [], references: [] });
+
+export function structureUrl(id: string, width: number, height: number): string {
+  return STATIC
+    ? `${BASE}data/structures/${id}.svg`
+    : `/api/compounds/${id}/depict.svg?width=${width}&height=${height}`;
+}
+
 export async function downloadBundle(name: string, note: string, filter: FilterState): Promise<void> {
+  if (STATIC) {
+    await downloadStaticBundle(name, note, filter);
+    return;
+  }
   const response = await fetch("/api/exports/bundle", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name, note, filter }),
   });
   if (!response.ok) throw new Error(`export failed: ${response.status}`);
-  const blob = await response.blob();
-  saveBlob(blob, `${slug(name)}.zip`);
+  saveBlob(await response.blob(), `${slug(name)}.zip`);
 }
 
-export function runBundleUrl(id: string): string {
-  return `/api/runs/${id}/bundle`;
+export async function downloadRunBundle(id: string, name: string): Promise<void> {
+  if (STATIC) {
+    saveBlob(await staticBundleBlob(id), `${slug(name)}.zip`);
+    return;
+  }
+  const response = await fetch(`/api/runs/${id}/bundle`);
+  if (!response.ok) throw new Error(`bundle failed: ${response.status}`);
+  saveBlob(await response.blob(), `${slug(name)}.zip`);
 }
 
-export function runCsvUrl(id: string): string {
-  return `/api/runs/${id}/results.csv`;
-}
-
-export function saveBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-}
-
-export function slug(text: string): string {
-  return text.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "screening";
+export async function downloadRunCsv(id: string, name: string): Promise<void> {
+  if (STATIC) {
+    saveBlob(await staticCsvBlob(id), `${slug(name)}.csv`);
+    return;
+  }
+  const response = await fetch(`/api/runs/${id}/results.csv`);
+  if (!response.ok) throw new Error(`csv failed: ${response.status}`);
+  saveBlob(await response.blob(), `${slug(name)}.csv`);
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { Compound, FilterState, RunStats } from "../lib/types";
 import { type FieldDef } from "../lib/filters";
+import { structureUrl } from "../lib/api";
 import { num, pct } from "../lib/format";
 import { Icon } from "./ui";
 
@@ -443,7 +444,7 @@ export function ResultsTable({
                     <span className="compound-series">{record.series}</span>
                   </td>
                   <td className="cell-structure">
-                    <img src={`/api/compounds/${record.id}/depict.svg?width=120&height=76`} alt="" loading="lazy" width={56} height={36} />
+                    <img src={structureUrl(record.id, 120, 76)} alt="" loading="lazy" width={56} height={36} />
                   </td>
                   <td className="right mono">{num(record.descriptors.mw, 1)}</td>
                   <td className="right mono">{num(record.descriptors.logp, 2)}</td>
